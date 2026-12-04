@@ -2,8 +2,8 @@ name: daily frappe mirror sync
 
 # UTC 22:00 = Beijing 06:00 next day
 on:
-  schedule:
-    - cron: '0 22 * * *'
+#  schedule:
+#    - cron: '0 22 * * *'
   workflow_dispatch:
 
 jobs:
