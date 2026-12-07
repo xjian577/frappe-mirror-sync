@@ -1,28 +1,22 @@
 name: daily frappe mirror sync
 
-# UTC 22:00 = Beijing 06:00 next day
 on:
-#  schedule:
-#    - cron: '0 22 * * *'
   workflow_dispatch:
+  # schedule:
+  #   - cron: '0 22 * * *'
 
 jobs:
   sync:
     runs-on: ubuntu-latest
-    # 防止单个任务无限挂住（GitHub 默认 360 分钟太长）
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # 最多 2 个并行，避免同时打爆 GitCode 免费仓库
       max-parallel: 2
       matrix:
         include:
           - { repo: frappe,  branch: version-16 }
           - { repo: erpnext, branch: version-16 }
           - { repo: hrms,    branch: version-16 }
-#          - { repo: frappe,  branch: develop }
-#          - { repo: erpnext, branch: develop }
-#          - { repo: hrms,    branch: develop }
     steps:
       - name: Clone upstream branch (full single-branch history)
         run: |
@@ -45,7 +39,6 @@ jobs:
             sed -i "s|git+https://github.com/frappe/gunicorn@|git+$GITEE/gunicorn@|g" "$f"
             sed -i "s|git+https://github.com/frappe/air-datepicker|git+$GITEE/air-datepicker|g" "$f"
           done
-          # 只有真的改了文件才提交，避免无意义的空提交
           if ! git diff --quiet; then
             git add -A
             git commit -q -m "chore(mirror): point git deps to gitee mirrors"
@@ -103,7 +96,6 @@ except Exception:
             exit 0
           fi
 
-          # 网络假死保护：低速持续 120 秒就断开，而不是挂 50 分钟
           git config http.lowSpeedLimit 1024
           git config http.lowSpeedTime 120
 
