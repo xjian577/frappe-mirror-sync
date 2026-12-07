@@ -18,7 +18,7 @@ jobs:
           - { repo: erpnext, branch: version-16 }
           - { repo: hrms,    branch: version-16 }
     steps:
-      - name: Clone upstream branch (full single-branch history)
+      - name: Clone upstream branch
         run: |
           git clone --no-checkout --single-branch --branch ${{ matrix.branch }} \
             https://github.com/frappe/${{ matrix.repo }}.git src
@@ -54,14 +54,7 @@ jobs:
           API_URL="https://cnb.cool/api/v1/repos/xjian577/${{ matrix.repo }}/branches/${{ matrix.branch }}"
           echo "Query cnb api: $API_URL"
           REMOTE_JSON=$(curl -fsS "$API_URL" || echo '{}')
-          REMOTE_HEAD=$(echo "$REMOTE_JSON" | python3 -c '
-import json, sys
-try:
-    d = json.load(sys.stdin)
-    print(d.get("commit", {}).get("id", ""))
-except Exception:
-    print("")
-')
+          REMOTE_HEAD=$(echo "$REMOTE_JSON" | python3 -c "import json,sys;try:d=json.load(sys.stdin);print(d.get('commit',{}).get('id',''));except Exception:print('')")
           echo "UPSTREAM_SHA: $UPSTREAM_SHA"
           echo "REMOTE_HEAD: $REMOTE_HEAD"
 
@@ -83,16 +76,9 @@ except Exception:
         run: |
           set -e
           REMOTE_JSON=$(curl -fsS "https://gitcode.com/api/v5/repos/${GC_USER}/${{ matrix.repo }}/branches/${{ matrix.branch }}" || echo '{}')
-          REMOTE_PARENT=$(echo "$REMOTE_JSON" | python3 -c '
-import json, sys
-try:
-    d = json.load(sys.stdin)
-    print(((d.get("commit") or {}).get("parent_ids") or [None])[0] or "")
-except Exception:
-    print("")
-' 2>/dev/null || echo "")
+          REMOTE_PARENT=$(echo "$REMOTE_JSON" | python3 -c "import json,sys;try:d=json.load(sys.stdin);print(((d.get('commit') or {}).get('parent_ids') or [None])[0] or '');except Exception:print('')")
           if [ -n "$REMOTE_PARENT" ] && [ "$REMOTE_PARENT" = "$UPSTREAM_SHA" ]; then
-            echo "SKIP: GitCode already has upstream $UPSTREAM_SHA for ${{ matrix.repo }}/${{ matrix.branch }}"
+            echo "SKIP: GitCode already up to date"
             exit 0
           fi
 
