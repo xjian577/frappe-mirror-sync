@@ -8,7 +8,7 @@ on:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -55,17 +55,17 @@ jobs:
           git push --force "${TARGET}" "${{ matrix.branch }}"
           echo "PUSHED cnb: ${{ matrix.repo }}/${{ matrix.branch }}"
 
-      - name: Push branch to GitCode
-        working-directory: src
-        env:
-          GC_USER: ${{ secrets.GITCODE_USER }}
-          GC_TOKEN: ${{ secrets.GITCODE_TOKEN }}
-          GIT_TERMINAL_PROMPT: '0'
-        run: |
-          set -e
-          git config http.lowSpeedLimit 1024
-          git config http.lowSpeedTime 120
-          DEST="https://${GC_USER}:${GC_TOKEN}@gitcode.com/${GC_USER}/${{ matrix.repo }}.git"
-          git commit -q -m "chore(mirror): daily sync" --allow-empty
-          git push --force "$DEST" "HEAD:refs/heads/${{ matrix.branch }}"
-          echo "PUSHED GitCode: ${{ matrix.repo }}/${{ matrix.branch }}"
+#      - name: Push branch to GitCode
+#        working-directory: src
+#        env:
+#          GC_USER: ${{ secrets.GITCODE_USER }}
+#          GC_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+#          GIT_TERMINAL_PROMPT: '0'
+#        run: |
+#          set -e
+#          git config http.lowSpeedLimit 1024
+#          git config http.lowSpeedTime 120
+#          DEST="https://${GC_USER}:${GC_TOKEN}@gitcode.com/${GC_USER}/${{ matrix.repo }}.git"
+#          git commit -q -m "chore(mirror): daily sync" --allow-empty
+#          git push --force "$DEST" "HEAD:refs/heads/${{ matrix.branch }}"
+#          echo "PUSHED GitCode: ${{ matrix.repo }}/${{ matrix.branch }}"
