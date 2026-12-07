@@ -9,9 +9,11 @@ on:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    # 防止单个任务无限挂住（GitHub 默认 360 分钟太长）
     timeout-minutes: 20
     strategy:
       fail-fast: false
+      # 最多 2 个并行，避免同时打爆 GitCode 免费仓库
       max-parallel: 2
       matrix:
         include:
@@ -43,6 +45,7 @@ jobs:
             sed -i "s|git+https://github.com/frappe/gunicorn@|git+$GITEE/gunicorn@|g" "$f"
             sed -i "s|git+https://github.com/frappe/air-datepicker|git+$GITEE/air-datepicker|g" "$f"
           done
+          # 只有真的改了文件才提交，避免无意义的空提交
           if ! git diff --quiet; then
             git add -A
             git commit -q -m "chore(mirror): point git deps to gitee mirrors"
@@ -55,12 +58,25 @@ jobs:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
         run: |
           set -e
-          REMOTE_JSON=$(curl -fsS "https://cnb.cool/api/v1/repos/xjian577/${{ matrix.repo }}/branches/${{ matrix.branch }}" || echo '{}')
-          REMOTE_HEAD=$(echo "$REMOTE_JSON" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("commit",{}).get("id",""))')
-          if [ "$REMOTE_HEAD" = "$UPSTREAM_SHA" ]; then
+          API_URL="https://cnb.cool/api/v1/repos/xjian577/${{ matrix.repo }}/branches/${{ matrix.branch }}"
+          echo "Query cnb api: $API_URL"
+          REMOTE_JSON=$(curl -fsS "$API_URL" || echo '{}')
+          REMOTE_HEAD=$(echo "$REMOTE_JSON" | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    print(d.get("commit", {}).get("id", ""))
+except Exception:
+    print("")
+')
+          echo "UPSTREAM_SHA: $UPSTREAM_SHA"
+          echo "REMOTE_HEAD: $REMOTE_HEAD"
+
+          if [ -n "$REMOTE_HEAD" ] && [ "$REMOTE_HEAD" = "$UPSTREAM_SHA" ]; then
             echo "SKIP: cnb.cool already up to date"
             exit 0
           fi
+
           TARGET="https://${CNB_USER}:${CNB_TOKEN}@cnb.cool/xjian577/${{ matrix.repo }}.git"
           git push --force "${TARGET}" "${{ matrix.branch }}"
           echo "PUSHED cnb: ${{ matrix.repo }}/${{ matrix.branch }}"
@@ -74,12 +90,20 @@ jobs:
         run: |
           set -e
           REMOTE_JSON=$(curl -fsS "https://gitcode.com/api/v5/repos/${GC_USER}/${{ matrix.repo }}/branches/${{ matrix.branch }}" || echo '{}')
-          REMOTE_PARENT=$(echo "$REMOTE_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(((d.get("commit") or {}).get("parent_ids") or [None])[0] or "")' 2>/dev/null || echo "")
-          if [ "$REMOTE_PARENT" = "$UPSTREAM_SHA" ]; then
+          REMOTE_PARENT=$(echo "$REMOTE_JSON" | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    print(((d.get("commit") or {}).get("parent_ids") or [None])[0] or "")
+except Exception:
+    print("")
+' 2>/dev/null || echo "")
+          if [ -n "$REMOTE_PARENT" ] && [ "$REMOTE_PARENT" = "$UPSTREAM_SHA" ]; then
             echo "SKIP: GitCode already has upstream $UPSTREAM_SHA for ${{ matrix.repo }}/${{ matrix.branch }}"
             exit 0
           fi
 
+          # 网络假死保护：低速持续 120 秒就断开，而不是挂 50 分钟
           git config http.lowSpeedLimit 1024
           git config http.lowSpeedTime 120
 
@@ -87,4 +111,3 @@ jobs:
           git commit -q -m "chore(mirror): daily sync" --allow-empty
           git push --force "$DEST" "HEAD:refs/heads/${{ matrix.branch }}"
           echo "PUSHED GitCode: ${{ matrix.repo }}/${{ matrix.branch }}"
-
